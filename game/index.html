@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberline Tactics — turn-based tactics on the Ashen Ford</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #f3ead8; --dim: #c9bda3; --panel: #241d16; --panel2: #2e251b;
+    --line: #4a3a28; --ember: #e0643c; --gold: #f4c95d; --good: #6fce62;
+    --bad: #ff6a5a; --blue: #7db8ff; --violet: #c99aff;
+  }
+  body {
+    background: #17120d; color: var(--ink);
+    font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 7px 12px 6px;
+  }
+  header {
+    width: 1220px; max-width: 100%;
+    display: flex; align-items: center; gap: 16px; padding: 2px 2px 8px;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 25px; letter-spacing: 0.04em; color: var(--gold); white-space: nowrap;
+  }
+  h1 .flame { color: var(--ember); }
+  #objective { color: var(--dim); font-size: 14px; line-height: 1.35; flex: 1; }
+  #objective b { color: var(--ink); }
+  .badge {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 12px; font-size: 13px; font-weight: 700; white-space: nowrap;
+  }
+  .badge span { color: var(--gold); }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    padding: 7px 13px; font-size: 13.5px; font-weight: 600;
+  }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+  button:disabled { opacity: 0.42; cursor: default; }
+  button.primary { background: var(--ember); border-color: #a8431f; color: #fff7ea; }
+  button.primary:hover:not(:disabled) { background: #ef7448; color: #fff; }
+  #orderWrap {
+    width: 1220px; max-width: 100%; display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 5px 12px; margin-bottom: 8px;
+  }
+  #orderWrap .orderLabel { font-size: 12px; font-weight: 800; letter-spacing: 0.09em; color: var(--dim); }
+  #orderBar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .chip {
+    display: flex; align-items: center; gap: 5px;
+    border: 1.5px solid var(--line); border-radius: 999px;
+    padding: 2px 8px 2px 3px; font-size: 11.5px; font-weight: 700; background: #1c1610;
+  }
+  .chip .dot {
+    width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 10.5px; font-weight: 900; color: #1c1408;
+  }
+  .chip.hero { border-color: #8a6d2f; }
+  .chip.foe { border-color: #7a2e26; color: #ffc4bc; }
+  .chip.now { background: #4a3416; border-color: var(--gold); color: #ffe9b0; box-shadow: 0 0 0 1.5px var(--gold); }
+  .chip.done { opacity: 0.38; }
+  .chip .hp { color: var(--dim); font-weight: 600; font-size: 11px; }
+  main { display: flex; gap: 11px; width: 1220px; max-width: 100%; align-items: flex-start; }
+  #boardWrap {
+    position: relative; border: 2px solid var(--line); border-radius: 12px;
+    overflow: hidden; background: #222; flex: none; line-height: 0;
+  }
+  canvas { display: block; }
+  #banner {
+    position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+    font-family: Georgia, serif; font-size: 40px; font-weight: 700; letter-spacing: 0.05em;
+    color: #ffe9b0; text-shadow: 0 3px 0 rgba(0,0,0,0.55), 0 0 26px rgba(224,100,60,0.75);
+    pointer-events: none; opacity: 0; transition: opacity 0.25s; white-space: nowrap; z-index: 3;
+  }
+  aside {
+    flex: 1; min-width: 330px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+    padding: 10px 13px;
+  }
+  .card h2 { font-size: 12px; letter-spacing: 0.1em; color: var(--dim); margin-bottom: 6px; }
+  #unitCard .nameRow { display: flex; align-items: baseline; gap: 9px; }
+  #unitName { font-family: Georgia, serif; font-size: 21px; color: var(--gold); }
+  #unitClass { color: var(--dim); font-size: 13px; font-weight: 700; }
+  #unitSide { margin-left: auto; font-size: 11.5px; font-weight: 800; letter-spacing: 0.07em; }
+  .hpBar { height: 11px; background: #14100b; border: 1px solid var(--line); border-radius: 6px; margin: 7px 0 8px; overflow: hidden; }
+  .hpBar i { display: block; height: 100%; background: var(--good); transition: width 0.35s; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; text-align: center; }
+  .stats div { background: #1c1610; border: 1px solid #382c1e; border-radius: 7px; padding: 4px 0 3px; }
+  .stats b { display: block; font-size: 16px; }
+  .stats span { font-size: 10px; letter-spacing: 0.08em; color: var(--dim); font-weight: 700; }
+  #unitBlurb { color: var(--dim); font-size: 12.5px; line-height: 1.4; margin-top: 7px; }
+  #terrainLine { font-size: 12.5px; margin-top: 5px; color: var(--blue); font-weight: 600; }
+  #previewCard { border-color: #7a3a26; background: #2b1d14; min-height: 78px; }
+  #previewCard h2 { color: #e8a183; }
+  #previewBody { font-size: 13.5px; line-height: 1.5; }
+  #previewBody .big { font-size: 19px; font-weight: 800; color: #ffd75e; }
+  #previewBody .miss { color: var(--bad); font-weight: 700; }
+  #previewBody .why { color: var(--dim); font-size: 12px; }
+  #actions { display: flex; gap: 7px; }
+  #actions button { flex: 1; padding: 10px 6px; font-size: 14px; }
+  #btnAbility { background: #3d2a52; border-color: #6a4a96; }
+  #btnAbility:hover:not(:disabled) { color: var(--violet); border-color: var(--violet); }
+  #actionHint { font-size: 12.5px; color: var(--dim); line-height: 1.45; }
+  #logCard { flex: 1; display: flex; flex-direction: column; min-height: 104px; }
+  #log { font-size: 12.8px; line-height: 1.5; overflow-y: auto; flex: 1; max-height: 132px; }
+  #log .hero { color: #ffe9b0; } #log .foe { color: #ffb0a4; }
+  #log .sys { color: var(--blue); } #log .good { color: var(--good); }
+  footer {
+    width: 1220px; max-width: 100%; display: flex; gap: 18px; flex-wrap: wrap;
+    padding: 6px 2px 0; font-size: 11.8px; color: var(--dim); line-height: 1.45;
+  }
+  footer b { color: var(--ink); }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(255,255,255,0.35); }
+  #overlay {
+    position: fixed; inset: 0; background: rgba(12,9,6,0.72);
+    display: grid; place-items: center; z-index: 10;
+  }
+  #overlay[hidden] { display: none; }
+  .sheet {
+    width: 640px; max-width: 92vw; background: var(--panel); border: 1.5px solid var(--line);
+    border-radius: 16px; padding: 30px 38px 26px; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+  .sheet h2 { font-family: Georgia, serif; font-size: 38px; color: var(--gold); letter-spacing: 0.03em; }
+  .sheet h2 .flame { color: var(--ember); }
+  .sheet p { color: var(--dim); line-height: 1.6; font-size: 15px; margin: 12px 0; }
+  .sheet p b { color: var(--ink); }
+  .sheet .how { text-align: left; font-size: 13.5px; margin: 14px auto 4px; max-width: 500px; }
+  .sheet .how li { margin: 5px 0 5px 18px; color: var(--dim); line-height: 1.5; }
+  .sheet .how b { color: var(--gold); }
+  #overlayBtn { font-size: 17px; padding: 12px 34px; margin-top: 16px; }
+  .stars { font-size: 34px; letter-spacing: 0.2em; color: var(--gold); margin: 6px 0 2px; }
+  .stars .off { color: #4a3a28; }
+  @media (max-width: 900px) { main { flex-direction: column; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMBER<span class="flame">LINE</span> TACTICS</h1>
+  <div id="objective"><b id="chapterTitle">Chapter I</b> — <span id="objectiveText"></span></div>
+  <div class="badge">ROUND <span id="roundNum">1</span></div>
+  <div class="badge">FOES <span id="foeCount">8</span></div>
+  <button id="btnSound" title="Toggle sound (M)">Sound on</button>
+  <button id="btnRestart" title="Restart this chapter (R)">Restart</button>
+</header>
+
+<div id="orderWrap">
+  <span class="orderLabel">TURN<br>ORDER</span>
+  <div id="orderBar"></div>
+</div>
+
+<main>
+  <div id="boardWrap">
+    <canvas id="board" width="768" height="576"></canvas>
+    <div id="banner"></div>
+  </div>
+  <aside>
+    <section class="card" id="unitCard">
+      <h2 id="unitCardTitle">NOW ACTING</h2>
+      <div class="nameRow">
+        <span id="unitName">—</span><span id="unitClass"></span><span id="unitSide"></span>
+      </div>
+      <div class="hpBar"><i id="unitHpFill" style="width:100%"></i></div>
+      <div class="stats">
+        <div><b id="stHp">–</b><span>HP</span></div>
+        <div><b id="stAtk">–</b><span>ATK</span></div>
+        <div><b id="stDef">–</b><span>DEF</span></div>
+        <div><b id="stMove">–</b><span>MOVE</span></div>
+        <div><b id="stRange">–</b><span>RANGE</span></div>
+      </div>
+      <p id="unitBlurb"></p>
+      <p id="terrainLine"></p>
+    </section>
+
+    <section class="card" id="previewCard">
+      <h2>DAMAGE PREVIEW</h2>
+      <div id="previewBody">Hover a foe in red range to see exact damage, hit chance and the counterattack before you commit.</div>
+    </section>
+
+    <div id="actions">
+      <button id="btnAbility">Ability</button>
+      <button id="btnUndo">Undo move</button>
+      <button id="btnWait" class="primary">Wait ⏎</button>
+    </div>
+    <p id="actionHint"></p>
+
+    <section class="card" id="logCard">
+      <h2>BATTLE LOG</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <span><b>Mouse</b> click blue tile to move · click red foe to attack · hover previews damage</span>
+  <span><b>Keys</b> WASD/arrows cursor · Enter confirm · Tab next hero · 1 ability · Space wait · U undo · Esc cancel</span>
+  <span><span class="sw" style="background:#2f6b3a"></span>Cinderpine +2 DEF, −18% hit</span>
+  <span><span class="sw" style="background:#a79b6b"></span>Hill +2 ATK, +1 range</span>
+  <span><span class="sw" style="background:#7d7a72"></span>Wayfort +3 DEF, heals 4</span>
+  <span><span class="sw" style="background:#2e6f8e"></span>River — bridge only</span>
+  <span><b>Flank:</b> ally beside a foe = +12% hit, +3 dmg (Scout double)</span>
+</footer>
+
+<div id="overlay">
+  <div class="sheet">
+    <h2 id="overlayTitle">EMBER<span class="flame">LINE</span> TACTICS</h2>
+    <div class="stars" id="overlayStars" hidden></div>
+    <p id="overlayBody"></p>
+    <ul class="how" id="overlayHow">
+      <li><b>Turn order</b> runs by speed along the top bar — heroes and foes interleaved.</li>
+      <li>On a hero's turn: <b>move</b> on blue tiles, then <b>attack</b> a foe in red range or use an <b>ability</b> (violet). Hover any foe for the exact damage preview first.</li>
+      <li><b>Terrain decides fights:</b> pines hide you, hills extend bows, forts heal, the river funnels everyone onto the bridge.</li>
+      <li><b>Flank</b> with an ally beside the target, stun with Bram's shield, and mind the counterattack in the preview.</li>
+    </ul>
+    <button id="overlayBtn" class="primary">Begin Chapter I</button>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
